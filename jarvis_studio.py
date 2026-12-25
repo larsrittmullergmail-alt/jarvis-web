@@ -1412,3 +1412,42 @@ def api_admin_upload(username, filename):
 if __name__ == "__main__":
     diag(f"starting on http://{APP_HOST}:{APP_PORT}/omni ({PUBLIC_URL}) OLLAMA_URL={OLLAMA_URL}")
     app.run(host=APP_HOST, port=APP_PORT, debug=False, threaded=True)
+cd "$env:USERPROFILE\OneDrive\Desktop"
+Copy-Item .\jarvis_studio.py .\jarvis_studio.backup.py
+
+@'
+import json, os, urllib.error, urllib.request
+
+def jarvis_cloud_fallback(prompt: str, model: str = "qwen3.5:9b") -> str:
+    ollama_url = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+
+    try:
+        req = urllib.request.Request(
+            f"{ollama_url}/api/generate",
+            data=json.dumps({"model": model, "prompt": prompt, "stream": False}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read().decode("utf-8")).get("response", "")
+    except (urllib.error.URLError, TimeoutError, OSError):
+        if not gemini_key:
+            return "Ollama ist auf Render aus und GEMINI_API_KEY ist nicht gesetzt."
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={gemini_key}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as r:
+        data = json.loads(r.read().decode("utf-8"))
+        cands = data.get("candidates", [])
+        if not cands:
+            return "Keine Antwort vom Cloud-Fallback."
+        parts = cands[0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts)
+'@ | Add-Content -Path .\jarvis_studio.py -Encoding utf8
