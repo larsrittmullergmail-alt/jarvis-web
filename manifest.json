@@ -1,4 +1,4 @@
-@'
+
 {
   "name": "Jarvis Studio",
   "short_name": "Jarvis",
@@ -18,5 +18,3 @@
       "type": "image/png"
     }
   ]
-}
-'@ | Out-File -FilePath .\manifest.json -Encoding utf8
